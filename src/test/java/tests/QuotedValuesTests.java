@@ -1,6 +1,7 @@
 package tests;
 
 import io.github.cdimascio.dotenv.Dotenv;
+import io.github.cdimascio.dotenv.DotenvBuilder;
 import io.github.cdimascio.dotenv.DotenvException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -10,15 +11,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class QuotedValuesTests {
     @TempDir
     Path directory;
 
-    private Dotenv load(String contents) throws IOException {
+    private DotenvBuilder configure(String contents) throws IOException {
         Files.writeString(directory.resolve("test.env"), contents);
-        return Dotenv.configure().directory(directory.toString()).filename("test.env").load();
+        return Dotenv.configure().directory(directory.toString()).filename("test.env");
+    }
+
+    private Dotenv load(String contents) throws IOException {
+        return configure(contents).load();
     }
 
     @Test
@@ -64,11 +70,115 @@ class QuotedValuesTests {
         assertEquals("Malformed entry at line 2 (unmatched quotes)", multiline.getMessage());
     }
 
+    private void checkValue(String literal, String expected) throws IOException {
+        final String contents = "DOTENV_QUOTED=" + literal + "\nDOTENV_AFTER=ok\n";
+        for (var dotenv : new Dotenv[]{load(contents), configure(contents).ignoreIfMalformed().load()}) {
+            assertEquals(expected, dotenv.get("DOTENV_QUOTED"), literal);
+            assertEquals("ok", dotenv.get("DOTENV_AFTER"), literal);
+        }
+    }
+
     @Test
-    void preservesApostrophesAndTrailingBackslashes() throws IOException {
-        var dotenv = load("DOTENV_AUTHOR='O'Reilly'\nDOTENV_DIR=\"C:\\work\\\"\nDOTENV_AFTER=ok");
-        assertEquals("O'Reilly", dotenv.get("DOTENV_AUTHOR"));
+    void preservesApostrophesInsideSingleQuotes() throws IOException {
+        checkValue("'O'Reilly'", "O'Reilly");
+        checkValue("'don't'", "don't");
+        checkValue("'user\\'s value'", "user\\'s value");
+        checkValue("'{\"author\":\"O'Reilly\"}'", "{\"author\":\"O'Reilly\"}");
+    }
+
+    @Test
+    void preservesDoubleQuotesInsideSingleQuotes() throws IOException {
+        checkValue("'He said \"hello\" #1' # \"comment\"", "He said \"hello\" #1");
+        checkValue("'\"quoted\"'", "\"quoted\"");
+    }
+
+    @Test
+    void preservesApostrophesAndEscapedQuotesInsideDoubleQuotes() throws IOException {
+        checkValue("\"O'Reilly #1\" # it's a comment", "O'Reilly #1");
+        checkValue("\"'quoted'\"", "'quoted'");
+        checkValue("\"say \\\"hello\\\"\"", "say \\\"hello\\\"");
+        checkValue("\"x\\\\\"y\"", "x\\\\\"y");
+    }
+
+    @Test
+    void trailingBackslashDoesNotConsumeTheFollowingAssignment() throws IOException {
+        checkValue("\"C:\\work\\\"", "C:\\work\\");
+        checkValue("'C:\\work\\'", "C:\\work\\");
+        var dotenv = load("DOTENV_DIR=\"C:\\work\\\"\nDOTENV_AFTER=ok\n# \"\n");
         assertEquals("C:\\work\\", dotenv.get("DOTENV_DIR"));
         assertEquals("ok", dotenv.get("DOTENV_AFTER"));
+    }
+
+    @Test
+    void preservesMultilineTextAndIgnoresOnlyTheTrailingComment() throws IOException {
+        String text = "O'Reilly\n\n  'quoted text'  \nDOTENV_INNER=literal\n# literal comment\nlast";
+        checkValue("\"" + text + "\" # trailing comment", text);
+        var dotenv = load("DOTENV_TEXT=\"" + text + "\"\nDOTENV_AFTER=ok");
+        assertNull(dotenv.get("DOTENV_INNER"));
+        assertEquals("ok", dotenv.get("DOTENV_AFTER"));
+    }
+
+    @Test
+    void preservesEscapedDoubleQuotesAcrossLines() throws IOException {
+        String text = "first\nO'Reilly said \\\"hello\\\" today\nlast";
+        checkValue("\"" + text + "\"", text);
+        checkValue("\"first\r\nsecond\"", "first\nsecond");
+    }
+
+    // Characterize existing limits so future parser changes must address them explicitly.
+    @Test
+    void reportsMultilineHashBeforeAnotherContinuationWithoutLeakingContent() {
+        var error = assertThrows(DotenvException.class,
+            () -> load("NOTE=\"private\n# hash\nmore private text\nlast\""));
+        assertEquals("Malformed entry at line 1", error.getMessage());
+    }
+
+    @Test
+    void escapedQuoteAtLineEndCurrentlyTerminatesTheValue() {
+        var error = assertThrows(DotenvException.class,
+            () -> load("NOTE=\"first\nO'Reilly said \\\"hello\\\"\nlast\""));
+        assertEquals("Malformed entry at line 3", error.getMessage());
+    }
+
+    @Test
+    void singleQuotesCurrentlyDoNotStartAMultilineValue() {
+        var error = assertThrows(DotenvException.class, () -> load("NOTE='first\nlast'"));
+        assertEquals("Malformed entry at line 2", error.getMessage());
+    }
+
+    @Test
+    void preservesEmptyAndWhitespaceOnlyQuotedValues() throws IOException {
+        for (String quote : new String[]{"'", "\""}) {
+            checkValue(quote + quote + " # empty", "");
+            checkValue(quote + "  " + quote + " # spaces", "  ");
+            checkValue(quote + "  café  " + quote, "  café  ");
+        }
+    }
+
+    @Test
+    void malformedMultilineContentCannotOverrideAnEarlierProperty() throws IOException {
+        String key = "DOTENV_TEST_MULTILINE_MODE";
+        String note = "DOTENV_TEST_MULTILINE_NOTE";
+        String oldNote = System.getProperty(note);
+        String previous = System.getProperty(key);
+        try {
+            for (String ending : new String[]{"", "\nlast\" trailing text"}) {
+                var dotenv = configure(key + "=production\n" + note + "=\"example\n" + key + "=demo" + ending)
+                    .ignoreIfMalformed().systemProperties().load();
+                assertEquals("production", dotenv.get(key));
+                assertEquals("production", System.getProperty(key));
+            }
+        } finally {
+            if (oldNote == null) {
+                System.clearProperty(note);
+            } else {
+                System.setProperty(note, oldNote);
+            }
+            if (previous == null) {
+                System.clearProperty(key);
+            } else {
+                System.setProperty(key, previous);
+            }
+        }
     }
 }
