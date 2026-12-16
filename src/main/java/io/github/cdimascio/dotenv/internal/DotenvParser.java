@@ -83,17 +83,19 @@ public class DotenvParser {
             if (line > start) {
                 content.append('\n');
             }
-            for (int i = part.indexOf('"'); i >= 0; i = part.indexOf('"', i + 1)) {
-                if (i > 0 && part.charAt(i - 1) == '\\') {
-                    inEscapedPair = !inEscapedPair;
-                    if (!endsValue(part, i, inEscapedPair, lines, line)) {
-                        continue;
-                    }
+            int quote = part.indexOf('"');
+            while (quote > 0 && part.charAt(quote - 1) == '\\') {
+                inEscapedPair = !inEscapedPair;
+                if (endsValue(part, quote, inEscapedPair, lines, line)) {
+                    break;
                 }
-                if (!validSuffix(part, i)) {
+                quote = part.indexOf('"', quote + 1);
+            }
+            if (quote >= 0) {
+                if (!validSuffix(part, quote)) {
                     return malformedBlock(lines, start, first, line);
                 }
-                content.append(part, 0, i);
+                content.append(part, 0, quote);
                 entries.add(new DotenvEntry(key, content.toString()));
                 return line;
             }
@@ -144,22 +146,27 @@ public class DotenvParser {
             return false;
         }
         if (quote + 1 < part.length()) {
-            // A spaced comment after a literal trailing backslash is final.
-            // Otherwise a later delimiter can close \"#1\" or \"hello\" #1.
-            if (inEscapedPair && part.charAt(quote + 1) != '#') {
-                return true;
-            }
-            for (int i = part.indexOf('"', quote + 1); i >= 0; i = part.indexOf('"', i + 1)) {
-                if (part.charAt(i - 1) != '\\' && validSuffix(part, i)) {
-                    return false;
-                }
-            }
+            return closesBeforeComment(part, quote, inEscapedPair);
+        }
+        return inEscapedPair || nextLineEndsValue(lines, line);
+    }
+
+    private static boolean closesBeforeComment(String part, int quote, boolean inEscapedPair) {
+        // A spaced comment after a literal trailing backslash is final.
+        // Otherwise a later delimiter can close \"#1\" or \"hello\" #1.
+        if (inEscapedPair && part.charAt(quote + 1) != '#') {
             return true;
         }
-        if (inEscapedPair) {
-            return true;
+        for (int i = part.indexOf('"', quote + 1); i >= 0; i = part.indexOf('"', i + 1)) {
+            if (part.charAt(i - 1) != '\\' && validSuffix(part, i)) {
+                return false;
+            }
         }
-        // Continue a pair spanning lines only when more value text follows.
+        return true;
+    }
+
+    // Continue a pair spanning lines only when more value text follows.
+    private static boolean nextLineEndsValue(List<String> lines, int line) {
         for (int i = line + 1; i < lines.size(); i++) {
             final var next = lines.get(i);
             if (!next.trim().isEmpty()) {
