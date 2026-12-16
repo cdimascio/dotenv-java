@@ -56,6 +56,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <maven.compiler.release>11</maven.compiler.release>
+    <central.skipUpload>true</central.skipUpload>
 
     <javadoc.dir>docs/javadoc</javadoc.dir>
 
@@ -326,8 +327,9 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>ossrh</publishingServerId>
-              <autoPublish>true</autoPublish>
-              <waitUntil>published</waitUntil>
+              <autoPublish>false</autoPublish>
+              <skipUpload>${central.skipUpload}</skipUpload>
+              <waitUntil>validated</waitUntil>
             </configuration>
           </plugin>
           <plugin>
