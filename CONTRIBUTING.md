@@ -62,9 +62,12 @@ need to be replaced with a Portal token. Never commit credentials.
 # Build and sign locally
 mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true clean verify
 
-# Publish the verified version to Central
-mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true clean deploy
+# Build a signed Central bundle locally without uploading
+mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true -DskipUpload=true clean deploy
 ```
+
+After review, explicitly enable upload with -Dcentral.skipUpload=false. The
+Portal validates the deployment and requires manual publication.
 
 After publishing, tag the release commit and create a GitHub release with the
 changelog and signed artifacts.
