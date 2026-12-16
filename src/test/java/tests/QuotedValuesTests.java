@@ -70,40 +70,42 @@ class QuotedValuesTests {
         assertEquals("Malformed entry at line 2 (unmatched quotes)", multiline.getMessage());
     }
 
-    private void checkValue(String literal, String expected) throws IOException {
+    private String quotedValue(String literal) throws IOException {
         final String contents = "DOTENV_QUOTED=" + literal + "\nDOTENV_AFTER=ok\n";
-        for (var dotenv : new Dotenv[]{load(contents), configure(contents).ignoreIfMalformed().load()}) {
-            assertEquals(expected, dotenv.get("DOTENV_QUOTED"), literal);
-            assertEquals("ok", dotenv.get("DOTENV_AFTER"), literal);
-        }
+        final var strict = load(contents);
+        final var lenient = configure(contents).ignoreIfMalformed().load();
+        assertEquals("ok", strict.get("DOTENV_AFTER"), literal);
+        assertEquals("ok", lenient.get("DOTENV_AFTER"), literal);
+        assertEquals(strict.get("DOTENV_QUOTED"), lenient.get("DOTENV_QUOTED"), literal);
+        return strict.get("DOTENV_QUOTED");
     }
 
     @Test
     void preservesApostrophesInsideSingleQuotes() throws IOException {
-        checkValue("'O'Reilly'", "O'Reilly");
-        checkValue("'don't'", "don't");
-        checkValue("'user\\'s value'", "user\\'s value");
-        checkValue("'{\"author\":\"O'Reilly\"}'", "{\"author\":\"O'Reilly\"}");
+        assertEquals("O'Reilly", quotedValue("'O'Reilly'"));
+        assertEquals("don't", quotedValue("'don't'"));
+        assertEquals("user\\'s value", quotedValue("'user\\'s value'"));
+        assertEquals("{\"author\":\"O'Reilly\"}", quotedValue("'{\"author\":\"O'Reilly\"}'"));
     }
 
     @Test
     void preservesDoubleQuotesInsideSingleQuotes() throws IOException {
-        checkValue("'He said \"hello\" #1' # \"comment\"", "He said \"hello\" #1");
-        checkValue("'\"quoted\"'", "\"quoted\"");
+        assertEquals("He said \"hello\" #1", quotedValue("'He said \"hello\" #1' # \"comment\""));
+        assertEquals("\"quoted\"", quotedValue("'\"quoted\"'"));
     }
 
     @Test
     void preservesApostrophesAndEscapedQuotesInsideDoubleQuotes() throws IOException {
-        checkValue("\"O'Reilly #1\" # it's a comment", "O'Reilly #1");
-        checkValue("\"'quoted'\"", "'quoted'");
-        checkValue("\"say \\\"hello\\\"\"", "say \\\"hello\\\"");
-        checkValue("\"x\\\\\"y\"", "x\\\\\"y");
+        assertEquals("O'Reilly #1", quotedValue("\"O'Reilly #1\" # it's a comment"));
+        assertEquals("'quoted'", quotedValue("\"'quoted'\""));
+        assertEquals("say \\\"hello\\\"", quotedValue("\"say \\\"hello\\\"\""));
+        assertEquals("x\\\\\"y", quotedValue("\"x\\\\\"y\""));
     }
 
     @Test
     void trailingBackslashDoesNotConsumeTheFollowingAssignment() throws IOException {
-        checkValue("\"C:\\work\\\"", "C:\\work\\");
-        checkValue("'C:\\work\\'", "C:\\work\\");
+        assertEquals("C:\\work\\", quotedValue("\"C:\\work\\\""));
+        assertEquals("C:\\work\\", quotedValue("'C:\\work\\'"));
         var dotenv = load("DOTENV_DIR=\"C:\\work\\\"\nDOTENV_AFTER=ok\n# \"\n");
         assertEquals("C:\\work\\", dotenv.get("DOTENV_DIR"));
         assertEquals("ok", dotenv.get("DOTENV_AFTER"));
@@ -112,7 +114,7 @@ class QuotedValuesTests {
     @Test
     void preservesMultilineTextAndIgnoresOnlyTheTrailingComment() throws IOException {
         String text = "O'Reilly\n\n  'quoted text'  \nDOTENV_INNER=literal\n# literal comment\nlast";
-        checkValue("\"" + text + "\" # trailing comment", text);
+        assertEquals(text, quotedValue("\"" + text + "\" # trailing comment"));
         var dotenv = load("DOTENV_TEXT=\"" + text + "\"\nDOTENV_AFTER=ok");
         assertNull(dotenv.get("DOTENV_INNER"));
         assertEquals("ok", dotenv.get("DOTENV_AFTER"));
@@ -121,8 +123,8 @@ class QuotedValuesTests {
     @Test
     void preservesEscapedDoubleQuotesAcrossLines() throws IOException {
         String text = "first\nO'Reilly said \\\"hello\\\" today\nlast";
-        checkValue("\"" + text + "\"", text);
-        checkValue("\"first\r\nsecond\"", "first\nsecond");
+        assertEquals(text, quotedValue("\"" + text + "\""));
+        assertEquals("first\nsecond", quotedValue("\"first\r\nsecond\""));
     }
 
     // Characterize existing limits so future parser changes must address them explicitly.
@@ -149,9 +151,9 @@ class QuotedValuesTests {
     @Test
     void preservesEmptyAndWhitespaceOnlyQuotedValues() throws IOException {
         for (String quote : new String[]{"'", "\""}) {
-            checkValue(quote + quote + " # empty", "");
-            checkValue(quote + "  " + quote + " # spaces", "  ");
-            checkValue(quote + "  café  " + quote, "  café  ");
+            assertEquals("", quotedValue(quote + quote + " # empty"));
+            assertEquals("  ", quotedValue(quote + "  " + quote + " # spaces"));
+            assertEquals("  café  ", quotedValue(quote + "  café  " + quote));
         }
     }
 
