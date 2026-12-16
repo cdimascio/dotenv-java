@@ -28,7 +28,10 @@ mvn -Djavadoc.dir=target/generated-javadoc clean verify jacoco:report
 ## Release Process
 
 Maintainers should update the version in `pom.xml` and the README examples, add a
-changelog entry, and run the Java 11 build before tagging the release.
+changelog entry, and build the release with JDK 25. Confirm the JDK with `mvn -version`.
+The release profile requires JDK 25. Keep `maven.compiler.release` at 11 so the
+library remains usable on Java 11. CI tests JDKs 11, 17, 21, 25 and 27 and
+runs the JDK 25 JAR on Java 11.
 
 ```shell
 mvn -Djavadoc.dir=target/generated-javadoc clean verify jacoco:report

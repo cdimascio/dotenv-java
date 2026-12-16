@@ -62,14 +62,14 @@
 
     <junit.version>5.9.2</junit.version>
 
-    <maven.enforcer.plugin>3.3.0</maven.enforcer.plugin>
-    <maven.compiler.plugin>3.11.0</maven.compiler.plugin>
-    <maven.source.plugin>3.2.1</maven.source.plugin>
-    <maven.javadoc.plugin>3.5.0</maven.javadoc.plugin>
-    <maven.surefire.plugin>3.0.0</maven.surefire.plugin>
-    <maven.jacoco.plugin>0.8.10</maven.jacoco.plugin>
+    <maven.enforcer.plugin>3.7.0</maven.enforcer.plugin>
+    <maven.compiler.plugin>3.16.0</maven.compiler.plugin>
+    <maven.source.plugin>3.4.0</maven.source.plugin>
+    <maven.javadoc.plugin>3.12.0</maven.javadoc.plugin>
+    <maven.surefire.plugin>3.7.0</maven.surefire.plugin>
+    <maven.jacoco.plugin>0.8.16</maven.jacoco.plugin>
     <maven.copy.rename.plugin>1.0.1</maven.copy.rename.plugin>
-    <maven.moditect.plugin>1.0.0.RC3</maven.moditect.plugin>
+    <maven.moditect.plugin>1.3.0.Final</maven.moditect.plugin>
 
     <bintray.subject>cdimascio</bintray.subject>
     <bintray.repo>maven</bintray.repo>
@@ -137,6 +137,12 @@
         <version>${maven.compiler.plugin}</version>
       </plugin>
 
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.1</version>
+      </plugin>
+
       <!-- add module-info -->
       <plugin>
         <groupId>org.moditect</groupId>
@@ -170,6 +176,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.2.0</version>
         <executions>
           <execution>
             <id>create-javadoc-dir</id>
@@ -208,7 +215,7 @@
           <execution>
             <id>attach-sources</id>
             <goals>
-              <goal>jar</goal>
+              <goal>jar-no-fork</goal>
             </goals>
           </execution>
         </executions>
@@ -320,6 +327,22 @@
       </activation>
       <build>
         <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>enforce-java</id>
+                <configuration>
+                  <rules>
+                    <requireJavaVersion>
+                      <version>[25,26)</version>
+                    </requireJavaVersion>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
           <plugin>
             <groupId>org.sonatype.central</groupId>
             <artifactId>central-publishing-maven-plugin</artifactId>
