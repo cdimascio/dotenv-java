@@ -1,3 +1,20 @@
+## 3.3.0
+
+### Compatibility
+
+* Strict parsing now throws `DotenvException` for an unfinished double-quoted value at end of file or unexpected text after a closing double quote. Check existing files for missing closing quotes before upgrading (#95).
+* With `ignoreIfMalformed()`, lines inside an unfinished multiline value are discarded with the value. An assignment after an invalid single-line suffix can still load (#95).
+
+### Fixes
+
+* Report the starting line of malformed entries without including keys or values in exception messages (#94).
+* Preserve apostrophes and literal hashes in single-quoted values before trailing comments (#81, #95).
+* Preserve leading newlines, embedded hash lines and escaped quote pairs in double-quoted multiline values (#95).
+
+### Documentation
+
+* Correct build and dependency badges, Maven commands and multiline examples (#93).
+
 ## 3.2.1
 
 * Fix matching single-quoted values retaining their quotes (thanks to Shubham Mohole, #89).
