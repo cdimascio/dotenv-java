@@ -1,3 +1,5 @@
+package checks;
+
 import io.github.cdimascio.dotenv.Dotenv;
 
 class CheckJava11 {
