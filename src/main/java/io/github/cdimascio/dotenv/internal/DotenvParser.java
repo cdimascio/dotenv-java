@@ -65,7 +65,13 @@ public class DotenvParser {
         final var entries = new ArrayList<DotenvEntry>();
   
         var currentEntry = "";
+        int entryLine = 0;
+        int lineNumber = 0;
         for (final var line : lines) {
+            lineNumber++;
+            if (currentEntry.isEmpty()) {
+                entryLine = lineNumber;
+            }
             if (currentEntry.equals("") && (isWhiteSpace.test(line) || isComment.test(line) || isBlank(line)))
                 continue;
 
@@ -74,7 +80,7 @@ public class DotenvParser {
             final var entry = parseLine.apply(currentEntry);
             if (entry == null) {
                 if (throwIfMalformed)
-                    throw new DotenvException("Malformed entry " + currentEntry);
+                    throw new DotenvException("Malformed entry at line " + entryLine);
                 currentEntry = "";
                 continue;
             }
@@ -86,7 +92,7 @@ public class DotenvParser {
             }
             if (!QuotedStringValidator.isValid(entry.getValue())) {
                 if (throwIfMalformed)
-                    throw new DotenvException("Malformed entry, unmatched quotes " + line);
+                    throw new DotenvException("Malformed entry at line " + entryLine + " (unmatched quotes)");
                 currentEntry = "";
                 continue;
             }
