@@ -2,28 +2,12 @@
 
 ## Develop
 
-1. Fork this repo
+Use JDK 11 and Maven. Run `mvn -version` to confirm Maven uses Java 11, matching CI.
 
-2. Build the project
-
-  ```shell
-  # java >=8 required
-  export JAVA_HOME=/path/to/java8/home
-
-  mvn build
-  ```
-
-3. Make a change
-
-  Fix a bug, add a feature, update the doc, etc
-
-4. Run the Tests
-
-  ```shell
-  mvn test
-  ```
-
-5. Create a Pull Request (PR)
+1. Fork the repository, clone your fork and create a branch.
+2. Run `mvn test` from the repository root.
+3. Make your change and add tests for any new behavior.
+4. Run the full build below and open a pull request against `master`.
 
 ## Add yourself as a contributor
 
@@ -35,10 +19,10 @@ _Replace code and test with doc or test or infra or some combination depending o
 
 ## Package
 
-Run the following to ensure the package step succeeds.
+Run the tests, build the JARs and generate the coverage report. Keeping Javadoc under `target` leaves the tracked documentation unchanged.
 
 ```shell
-mvn clean test jacoco:report package 
+mvn -Djavadoc.dir=target/generated-javadoc clean verify jacoco:report
 ```
 
 ## Release Process
@@ -47,12 +31,13 @@ Maintainers should update the version in `pom.xml` and the README examples, add 
 changelog entry, and run the Java 11 build before tagging the release.
 
 ```shell
-mvn -Djavadoc.dir=target/generated-javadoc clean test jacoco:report package
+mvn -Djavadoc.dir=target/generated-javadoc clean verify jacoco:report
 ```
 
 ### Maven Central
 
-The `performRelease` profile signs artifacts and publishes through the
+Setting `performRelease=true` activates the `release-sign-artifacts` profile.
+It signs artifacts locally and skips uploads by default. Publishing uses the
 [Central Portal](https://central.sonatype.org/publish/publish-portal-maven/).
 Configure a Central Portal user token in Maven's `settings.xml` under the
 server ID `ossrh` and configure a GPG signing key. Legacy OSSRH credentials may
@@ -63,10 +48,10 @@ need to be replaced with a Portal token. Never commit credentials.
 mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true clean verify
 
 # Build a signed Central bundle locally without uploading
-mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true -DskipUpload=true clean deploy
+mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true -Dcentral.skipUpload=true clean deploy
 ```
 
-After review, explicitly enable upload with -Dcentral.skipUpload=false. The
+After review, explicitly enable upload with `-Dcentral.skipUpload=false`. The
 Portal validates the deployment and requires manual publication.
 
 After publishing, tag the release commit and create a GitHub release with the
