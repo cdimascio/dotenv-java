@@ -6,8 +6,6 @@ import io.github.cdimascio.dotenv.DotenvException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import static java.util.Collections.emptyList;
@@ -17,29 +15,14 @@ import static java.util.Collections.emptyList;
  */
 public class DotenvParser {
 
-    private static final Pattern WHITE_SPACE_REGEX = Pattern.compile("^\\s*$"); // ^\s*${'$'}
-
-    // The follow regex matches key values.
-    // It supports quoted values surrounded by single or double quotes
-    // -  Single quotes: ['][^']*[']
-    //    The above regex snippet matches a value wrapped in single quotes.
-    //    The regex snippet does not match internal single quotes. This is present to allow the trailing comment to include single quotes
-    // -  Double quotes: same logic as single quotes
-    // It ignore trailing comments
-    // - Trailing comment: \s*(#.*)?$
-    //   The above snippet ignore spaces, the captures the # and the trailing comment
-    private static final Pattern DOTENV_ENTRY_REGEX = Pattern.compile("^\\s*([\\w.\\-]+)\\s*(=)\\s*(['][^']*[']|[\"][^\"]*[\"]|[^#]*)?\\s*(#.*)?$"); //"^\\s*([\\w.\\-]+)\\s*(=)\\s*([^#]*)?\\s*(#.*)?$"); // ^\s*([\w.\-]+)\s*(=)\s*([^#]*)?\s*(#.*)?$
+    private static final Pattern ASSIGNMENT = Pattern.compile("^\\s*([\\w.\\-]+)\\s*=\\s*");
+    // An apostrophe inside a word is content. Only a delimiter followed by
+    // whitespace and a comment or end of line can close the outer quotes.
+    private static final Pattern SINGLE_QUOTED = Pattern.compile("'(.*?)'\\s*(?:#.*)?");
 
     private final DotenvReader reader;
     private final boolean throwIfMissing;
     private final boolean throwIfMalformed;
-
-    private static final Predicate<String> isWhiteSpace = s -> matches(WHITE_SPACE_REGEX, s);
-    private static final Predicate<String> isComment = s -> s.startsWith("#") || s.startsWith("////");
-    private static final Predicate<String> isQuoted = s -> s.length() > 1
-        && ((s.startsWith("\"") && s.endsWith("\""))
-            || (s.startsWith("'") && s.endsWith("'")));
-    private final Function<String, DotenvEntry> parseLine = s -> matchEntry(DOTENV_ENTRY_REGEX, s);
 
     /**
      * Creates a dotenv parser
@@ -63,46 +46,127 @@ public class DotenvParser {
     public List<DotenvEntry> parse() throws DotenvException {
         final var lines = lines();
         final var entries = new ArrayList<DotenvEntry>();
-  
-        var currentEntry = "";
-        int entryLine = 0;
-        int lineNumber = 0;
-        for (final var line : lines) {
-            lineNumber++;
-            if (currentEntry.isEmpty()) {
-                entryLine = lineNumber;
-            }
-            if (currentEntry.equals("") && (isWhiteSpace.test(line) || isComment.test(line) || isBlank(line)))
-                continue;
 
-            currentEntry += line;
-
-            final var entry = parseLine.apply(currentEntry);
-            if (entry == null) {
-                if (throwIfMalformed)
-                    throw new DotenvException("Malformed entry at line " + entryLine);
-                currentEntry = "";
+        for (int i = 0; i < lines.size(); i++) {
+            final var line = lines.get(i);
+            if (line.trim().isEmpty() || line.startsWith("#") || line.startsWith("////")) {
                 continue;
             }
-
-            var value = entry.getValue();
-            if (QuotedStringValidator.startsWithQuote(value) && !QuotedStringValidator.endsWithQuote(value)) {
-                currentEntry += "\n";
+            final var assignment = ASSIGNMENT.matcher(line);
+            if (!assignment.find()) {
+                malformed(i + 1, "");
                 continue;
             }
-            if (!QuotedStringValidator.isValid(entry.getValue())) {
-                if (throwIfMalformed)
-                    throw new DotenvException("Malformed entry at line " + entryLine + " (unmatched quotes)");
-                currentEntry = "";
-                continue;
+            final var key = assignment.group(1);
+            final var value = line.substring(assignment.end());
+            if (value.startsWith("\"")) {
+                i = readDoubleQuoted(lines, i, value.substring(1), key, entries);
+            } else {
+                final var single = singleLineValue(value);
+                if (single == null) {
+                    malformed(i + 1, " (unmatched quotes)");
+                } else {
+                    entries.add(new DotenvEntry(key, single));
+                }
             }
-            final var key = entry.getKey();
-            value = QuotedStringValidator.stripQuotes(entry.getValue());
-            entries.add(new DotenvEntry(key, value));
-            currentEntry = "";
         }
-
         return entries;
+    }
+
+    // Return the last physical line consumed by this entry.
+    private int readDoubleQuoted(List<String> lines, int start, String first,
+                                 String key, List<DotenvEntry> entries) {
+        final var content = new StringBuilder();
+        boolean inEscapedPair = false;
+        for (int line = start; line < lines.size(); line++) {
+            final var part = line == start ? first : lines.get(line);
+            if (line > start) {
+                content.append('\n');
+            }
+            for (int i = part.indexOf('"'); i >= 0; i = part.indexOf('"', i + 1)) {
+                if (i > 0 && part.charAt(i - 1) == '\\') {
+                    inEscapedPair = !inEscapedPair;
+                    if (!endsValue(part, i, inEscapedPair, lines, line)) {
+                        continue;
+                    }
+                }
+                if (!validSuffix(part, i)) {
+                    return malformedBlock(lines, start, first, line);
+                }
+                content.append(part, 0, i);
+                entries.add(new DotenvEntry(key, content.toString()));
+                return line;
+            }
+            content.append(part);
+        }
+        return malformedBlock(lines, start, first, lines.size() - 1);
+    }
+
+    private int malformedBlock(List<String> lines, int start, String first, int end) {
+        malformed(start + 1, " (unmatched quotes)");
+        // A lone quote used to be a single malformed line. Keep the next
+        // assignment in lenient mode, but never replay a nonempty block.
+        if (first.isEmpty() && end > start && ASSIGNMENT.matcher(lines.get(start + 1)).find()) {
+            return start;
+        }
+        return end;
+    }
+
+    private static String singleLineValue(String value) {
+        final var single = SINGLE_QUOTED.matcher(value);
+        if (single.matches()) {
+            return single.group(1);
+        }
+        final int hash = value.indexOf('#');
+        final var plain = (hash < 0 ? value : value.substring(0, hash)).trim();
+        return plain.endsWith("\"") ? null : plain;
+    }
+
+    private void malformed(int line, String detail) {
+        if (throwIfMalformed) {
+            throw new DotenvException("Malformed entry at line " + line + detail);
+        }
+    }
+
+    private static boolean validSuffix(String part, int quote) {
+        int i = quote + 1;
+        while (i < part.length() && Character.isWhitespace(part.charAt(i))) {
+            i++;
+        }
+        return i == part.length() || part.charAt(i) == '#';
+    }
+
+    // A backslash before the delimiter can be the last character of a path.
+    // Prefer that interpretation before a comment, an assignment or EOF.
+    private static boolean endsValue(String part, int quote, boolean inEscapedPair,
+                                     List<String> lines, int line) {
+        if (!validSuffix(part, quote)) {
+            return false;
+        }
+        if (quote + 1 < part.length()) {
+            // A spaced comment after a literal trailing backslash is final.
+            // Otherwise a later delimiter can close \"#1\" or \"hello\" #1.
+            if (inEscapedPair && part.charAt(quote + 1) != '#') {
+                return true;
+            }
+            for (int i = part.indexOf('"', quote + 1); i >= 0; i = part.indexOf('"', i + 1)) {
+                if (part.charAt(i - 1) != '\\' && validSuffix(part, i)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (inEscapedPair) {
+            return true;
+        }
+        // Continue a pair spanning lines only when more value text follows.
+        for (int i = line + 1; i < lines.size(); i++) {
+            final var next = lines.get(i);
+            if (!next.trim().isEmpty()) {
+                return ASSIGNMENT.matcher(next).find() || next.startsWith("#") || next.startsWith("////");
+            }
+        }
+        return true;
     }
 
     private List<String> lines() throws DotenvException {
@@ -114,72 +178,6 @@ public class DotenvParser {
             return emptyList();
         } catch (IOException e) {
             throw new DotenvException(e);
-        }
-    }
-
-    private static boolean matches(final Pattern regex, final String text) {
-        return regex.matcher(text).matches();
-    }
-
-    private static DotenvEntry matchEntry(final Pattern regex, final String text) {
-        final var matcher = regex.matcher(text);
-        if (!matcher.matches() || matcher.groupCount() < 3)
-            return null;
-
-        return new DotenvEntry(matcher.group(1), matcher.group(3));
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.trim().isEmpty();
-    }
-
-    /**
-     * Internal: Validates quoted strings
-     */
-    private static class QuotedStringValidator {
-        private static boolean isValid(String input) {
-            final var s = input.trim();
-            if (isNotQuoted(s)) {
-                return true;
-            }
-            if (doesNotStartAndEndWithQuote(s)) {
-                return false;
-            }
-
-            return !hasUnescapedQuote(s); // No unescaped quotes found
-        }
-        private static boolean hasUnescapedQuote(final String s) {
-            boolean hasUnescapedQuote = false;
-            // remove start end quote
-            var content = s.substring(1, s.length() - 1);
-            var quotePattern = Pattern.compile("\"");
-            var matcher = quotePattern.matcher(content);
-
-            // Check for unescaped quotes
-            while (matcher.find()) {
-                int quoteIndex = matcher.start();
-                // Check if the quote is escaped
-                if (quoteIndex == 0 || content.charAt(quoteIndex - 1) != '\\') {
-                    hasUnescapedQuote = true; // unescaped quote found
-                }
-            }
-            return hasUnescapedQuote;
-        }
-        private static boolean doesNotStartAndEndWithQuote(final String s) {
-            return s.length() == 1 || !(startsWithQuote(s) && endsWithQuote(s));
-        }
-        private static boolean endsWithQuote(final String s) {
-            return s.endsWith("\"");
-        }
-        private static boolean startsWithQuote(final String s) {
-            return s.startsWith("\"");
-        }
-        private static boolean isNotQuoted(final String s) {
-            return !startsWithQuote(s) && !endsWithQuote(s);
-        }
-        private static String stripQuotes(String input) {
-            var tr = input.trim();
-            return isQuoted.test(tr) ? tr.substring(1, input.length() - 1) : tr;
         }
     }
 }

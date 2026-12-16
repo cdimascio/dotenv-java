@@ -168,7 +168,15 @@ for (DotenvEntry e : dotenv.entries()) {
 
 ### *optional* `ignoreIfMalformed`
 
-* Do not throw when `.env` entries are malformed. Malformed entries are skipped.
+By default a malformed entry raises a `DotenvException` with its starting line number.
+A double-quoted value can span lines and include literal `#` characters. Only
+whitespace and a comment may follow the closing double quote. A missing closing
+quote at the end of the file is an error.
+
+Use `ignoreIfMalformed()` to skip malformed entries. An unfinished
+multiline value with text on its opening line is discarded with its contents.
+For compatibility, a lone opening quote that never forms a valid value is
+skipped on its own if the next line is an assignment.
 
 	**example**
 	
