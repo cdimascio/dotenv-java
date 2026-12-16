@@ -1,3 +1,20 @@
+## 3.3.0
+
+### Upgrading
+
+* Check double-quoted values for missing closing quotes and unexpected text after the closing quote. Strict parsing now throws `DotenvException` for these cases, which could previously cause entries to disappear silently ([#98](https://github.com/cdimascio/dotenv-java/pull/98)).
+* With `ignoreIfMalformed()`, an unfinished value with text on its opening line is discarded along with its continuation lines. A lone opening quote that never forms a valid value is skipped on its own when the next line is an assignment ([#98](https://github.com/cdimascio/dotenv-java/pull/98)).
+
+### Changes
+
+* Correct build badges, Java 11 instructions and local release examples ([#93](https://github.com/cdimascio/dotenv-java/pull/93)) ([25c7bad](https://github.com/cdimascio/dotenv-java/commit/25c7bad))
+* Fix quoted comments and multiline parsing while preserving trailing backslashes ([#98](https://github.com/cdimascio/dotenv-java/pull/98)) ([d70eefc](https://github.com/cdimascio/dotenv-java/commit/d70eefc))
+* Make quoted-value assertions explicit in JUnit tests ([#97](https://github.com/cdimascio/dotenv-java/pull/97)) ([2de8a55](https://github.com/cdimascio/dotenv-java/commit/2de8a55))
+* Redact malformed .env entries and lock in existing parser behavior ([#94](https://github.com/cdimascio/dotenv-java/pull/94)) ([e62c76c](https://github.com/cdimascio/dotenv-java/commit/e62c76c))
+* Require explicit opt-in for Central uploads ([#91](https://github.com/cdimascio/dotenv-java/pull/91)) ([4dae3cc](https://github.com/cdimascio/dotenv-java/commit/4dae3cc))
+* Separate quote scanning from delimiter and continuation checks ([#99](https://github.com/cdimascio/dotenv-java/pull/99)) ([5681c48](https://github.com/cdimascio/dotenv-java/commit/5681c48))
+* Update Scorecard action to use GHCR ([#90](https://github.com/cdimascio/dotenv-java/pull/90)) ([b409bc1](https://github.com/cdimascio/dotenv-java/commit/b409bc1))
+
 ## 3.2.1
 
 * Fix matching single-quoted values retaining their quotes (thanks to Shubham Mohole, #89).
