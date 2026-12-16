@@ -1,3 +1,7 @@
+## 3.2.1
+
+* Fix matching single-quoted values retaining their quotes (thanks to Shubham Mohole, #89).
+
 ##  (2025-02-22)
 
 * Allow duplicate keys for variables (#85) ([69c3d92](https://github.com/cdimascio/dotenv-java/commit/69c3d92)), closes [#85](https://github.com/cdimascio/dotenv-java/issues/85)

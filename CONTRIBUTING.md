@@ -43,106 +43,39 @@ mvn clean test jacoco:report package
 
 ## Release Process
 
-### Build
-
-Build sources and javadoc
-```shell
-mvn clean test jacoco:report package 
-```
-
-### Publish to Maven Central
-
-Deploy
-```shell
-mvn clean test jacoco:report package deploy -DperformRelease=true
-```
-When first publishing to staging repos, you most close and release from OSS Sonatype. To do this
-- navigate to https://oss.sonatype.org/#stagingRepositories
-- select repository
-- press the `close` button
-- press the `release` button
-
-#### Artifacts upload
-
-- Generate signed artifacts locally
-  ```shell
-  mvn verify -P release-sign-artifacts -DperformRelease=true
-  ```
-
-- Upload change log
-  ```shell
-  gh release create v3.0.2 -F CHANGELOG.md
-  ```
-
-- Attach 'signed' artifacts (needed for OpenSSF Security Score)
-  ```shell
-  gh release upload v3.0.2 target/*.jar.asc --clobber       
-  ```
-
-### Publish to Github Packages
-
-_Note: This step can only be run by maintainers._
-
-Add `distributionManagement` to `pom.xml`
-
-```xml
-  <distributionManagement>
-    <repository>
-      <id>github</id>
-      <name>Carmine M DiMascio</name>
-      <url>https://maven.pkg.github.com/cdimascio/dotenv-java</url>
-    </repository>
-  </distributionManagement>
-```
+Maintainers should update the version in `pom.xml` and the README examples, add a
+changelog entry, and run the Java 11 build before tagging the release.
 
 ```shell
-# deploy to github packages
-# comment out sonatype plugin sonatype repository from pom.xml, then
-mvn deploy -Dregistry=https://maven.pkg.github.com/cdimascio -Dtoken=XXXX
-# or
-mvn clean test jacoco:report package deploy  -Dregistry=https://maven.pkg.github.com/cdimascio -Dtoken=XXXX
+mvn -Djavadoc.dir=target/generated-javadoc clean test jacoco:report package
 ```
 
-## Notes
+### Maven Central
 
-
-### Publish to MavenCentral
-
-Contributors are not responsible for deploying to mavencentral.
-
-**Maven Central**
-
-- Publish with Maven - https://central.sonatype.org/publish/publish-maven/
-- GPG Setup - https://central.sonatype.org/publish/requirements/gpg/
-- https://oss.sonatype.org/#profile;User%20Token
-  - get oss.sonatype token
-
-To publish a gpg key:
+The `performRelease` profile signs artifacts and publishes through the
+[Central Portal](https://central.sonatype.org/publish/publish-portal-maven/).
+Configure a Central Portal user token in Maven's `settings.xml` under the
+server ID `ossrh` and configure a GPG signing key. Legacy OSSRH credentials may
+need to be replaced with a Portal token. Never commit credentials.
 
 ```shell
-gpg --send-keys 5BE1414D5EAF81B48F2E77E1999F818C080AF9C1
-## search keys
-gpg --keyserver keyserver.ubuntu.com --search-keys 5BE1414D5EAF81B48F2E77E1999F818C080AF9C1
-````
+# Build and sign locally
+mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true clean verify
 
-where `5BE1414D5EAF81B48F2E77E1999F818C080AF9C1` is the public key
-
-
-```shell
-mvn clean test jacoco:report package deploy -DperformRelease=true
+# Publish the verified version to Central
+mvn -Djavadoc.dir=target/generated-javadoc -DperformRelease=true clean deploy
 ```
 
-Generate signed artifacts locally without deploying
+After publishing, tag the release commit and create a GitHub release with the
+changelog and signed artifacts.
 
-```shell
-mvn verify -P release-sign-artifacts -DperformRelease=true
-```
+### GitHub Packages
 
-Navigate to https://oss.sonatype.org/#stagingRepositories, select repository, then press the `close` button, then  `release`
-
-
-https://docs.github.com/en/packages/using-github-packages-with-your-projects-ecosystem/configuring-apache-maven-for-use-with-github-packages
-
+For a separate GitHub Packages publication, configure the `github` Maven server
+and use the repository URL
+`https://maven.pkg.github.com/cdimascio/dotenv-java` with Maven's
+`altDeploymentRepository` option. See the
+[GitHub Maven registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry).
 
 ### OpenSSF Security Scorecard
 - Get Analysis Result: https://api.securityscorecards.dev/#/results/getResult
