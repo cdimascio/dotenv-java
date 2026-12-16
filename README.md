@@ -168,7 +168,9 @@ for (DotenvEntry e : dotenv.entries()) {
 
 ### *optional* `ignoreIfMalformed`
 
-* Do not throw when `.env` entries are malformed. Malformed entries are skipped.
+By default, a malformed entry raises a `DotenvException` with its starting line number.
+Use `ignoreIfMalformed()` to skip the malformed entry and continue reading.
+If a double-quoted value never closes, parsing resumes on the next line after the opening quote.
 
 	**example**
 	
