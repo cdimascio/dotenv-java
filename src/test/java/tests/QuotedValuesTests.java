@@ -104,6 +104,7 @@ class QuotedValuesTests {
     void trailingBackslashDoesNotConsumeTheFollowingAssignment() throws IOException {
         checkValue("\"C:\\work\\\"", "C:\\work\\");
         checkValue("'C:\\work\\'", "C:\\work\\");
+        checkValue("\"C:\\work\\\" # directory", "C:\\work\\");
         var dotenv = load("DOTENV_DIR=\"C:\\work\\\"\nDOTENV_AFTER=ok\n# \"\n");
         assertEquals("C:\\work\\", dotenv.get("DOTENV_DIR"));
         assertEquals("ok", dotenv.get("DOTENV_AFTER"));
@@ -125,19 +126,57 @@ class QuotedValuesTests {
         checkValue("\"first\r\nsecond\"", "first\nsecond");
     }
 
-    // Characterize existing limits so future parser changes must address them explicitly.
     @Test
-    void reportsMultilineHashBeforeAnotherContinuationWithoutLeakingContent() {
-        var error = assertThrows(DotenvException.class,
-            () -> load("NOTE=\"private\n# hash\nmore private text\nlast\""));
-        assertEquals("Malformed entry at line 1", error.getMessage());
+    void embeddedHashDoesNotEndAMultilineValue() throws IOException {
+        String text = "first\n# hash\nmore text\nlast";
+        checkValue("\"" + text + "\" # ignored", text);
     }
 
     @Test
-    void escapedQuoteAtLineEndCurrentlyTerminatesTheValue() {
-        var error = assertThrows(DotenvException.class,
-            () -> load("NOTE=\"first\nO'Reilly said \\\"hello\\\"\nlast\""));
-        assertEquals("Malformed entry at line 3", error.getMessage());
+    void escapedQuoteAtLineEndCanContinueAMultilineValue() throws IOException {
+        String text = "first\nO'Reilly said \\\"hello\\\"\nlast";
+        checkValue("\"" + text + "\"", text);
+    }
+
+    @Test
+    void quotedApostrophesAndHashesArePreservedBeforeComments() throws IOException {
+        checkValue("'O'Reilly' # author name", "O'Reilly");
+        checkValue("'O'Reilly #1' # it's a comment", "O'Reilly #1");
+        checkValue("'{\"author\":\"O'Reilly #1\"}' # comment", "{\"author\":\"O'Reilly #1\"}");
+    }
+
+    @Test
+    void escapedDoubleQuotesDoNotTurnHashesIntoComments() throws IOException {
+        checkValue("\"say \\\"hello\\\" #1\" # comment", "say \\\"hello\\\" #1");
+        checkValue("\"say \\\"#1\\\" today\" # comment", "say \\\"#1\\\" today");
+        checkValue("\"say \\\"hello\\\" today\nlast\" # comment", "say \\\"hello\\\" today\nlast");
+    }
+
+    @Test
+    void openingQuoteOnItsOwnLinePreservesTheLeadingNewline() throws IOException {
+        checkValue("\"\nfirst\nsecond\"", "\nfirst\nsecond");
+        checkValue("\"\n\"", "\n");
+    }
+
+    @Test
+    void unterminatedValueReportsOpeningLineAndDoesNotReplayAssignments() throws IOException {
+        String contents = "DOTENV_GOOD=ok\nTOKEN=\"secret\nDOTENV_INNER=private";
+        var error = assertThrows(DotenvException.class, () -> load(contents));
+        assertEquals("Malformed entry at line 2 (unmatched quotes)", error.getMessage());
+        var dotenv = configure(contents).ignoreIfMalformed().load();
+        assertEquals("ok", dotenv.get("DOTENV_GOOD"));
+        assertNull(dotenv.get("DOTENV_INNER"));
+        assertNull(dotenv.get("TOKEN"));
+    }
+
+    @Test
+    void invalidSuffixOnlyDiscardsTheMalformedEntry() throws IOException {
+        String contents = "DOTENV_BAD=\"John\"extra\nDOTENV_AFTER=ok";
+        var error = assertThrows(DotenvException.class, () -> load(contents));
+        assertEquals("Malformed entry at line 1 (unmatched quotes)", error.getMessage());
+        var dotenv = configure(contents).ignoreIfMalformed().load();
+        assertNull(dotenv.get("DOTENV_BAD"));
+        assertEquals("ok", dotenv.get("DOTENV_AFTER"));
     }
 
     @Test

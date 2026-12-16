@@ -110,6 +110,7 @@ class DotenvTests {
             .load();
 
         assertNull(dotenv.get("FOO"));
-        assertNull(dotenv.get("BAZ"), "baz");
+        assertEquals("bar", dotenv.get("BAR"));
+        assertNull(dotenv.get("BAZ"));
     }
 }
