@@ -1,0 +1,4 @@
+KEY.name-1 = "one
+two \"quoted\" # three" # comment
+NAME='it's # literal'
+EMPTY=
