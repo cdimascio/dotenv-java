@@ -1,3 +1,5 @@
+package io.github.cdimascio.dotenv.fuzz;
+
 import io.github.cdimascio.dotenv.DotenvException;
 import io.github.cdimascio.dotenv.internal.DotenvParser;
 import io.github.cdimascio.dotenv.internal.DotenvReader;

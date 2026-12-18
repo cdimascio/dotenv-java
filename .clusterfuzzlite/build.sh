@@ -13,7 +13,7 @@ cat > "$OUT/DotenvParserFuzzer" <<SCRIPT
 dir=\$(dirname "\$0")
 export LD_LIBRARY_PATH="$JVM_LD_LIBRARY_PATH:\$dir"
 exec "\$dir/jazzer_driver" --agent_path="\$dir/jazzer_agent_deploy.jar" \
-    --cp="\$dir/parser.jar" --target_class=DotenvParserFuzzer \
+    --cp="\$dir/parser.jar" --target_class=io.github.cdimascio.dotenv.fuzz.DotenvParserFuzzer \
     --jvm_args=-Xmx2048m:-Djava.awt.headless=true "\$@"
 SCRIPT
 chmod +x "$OUT/DotenvParserFuzzer"
