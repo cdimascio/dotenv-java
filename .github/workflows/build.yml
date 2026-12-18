@@ -48,7 +48,17 @@ jobs:
         env:
           CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
         run: |
-          test -z $CODACY_PROJECT_TOKEN || bash <(curl -Ls https://coverage.codacy.com/get.sh) report -r target/site/jacoco/jacoco.xml
+          if [[ -z "$CODACY_PROJECT_TOKEN" ]]; then
+            exit 0
+          fi
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/codacy/codacy-coverage-reporter/releases/download/14.1.4/codacy-coverage-reporter-linux \
+            --output codacy-reporter
+          echo "b3f557fe5217308df9fc0829bbca4ce211d3f62daef0a5203a9768b63ca1b70f  codacy-reporter" | sha256sum --check
+          chmod +x codacy-reporter
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/codacy-reporter" report -r target/site/jacoco/jacoco.xml
 
   # Keep the required check name stable across all matrix versions.
   build:

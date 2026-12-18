@@ -25,6 +25,16 @@ Run the tests, build the JARs and generate the coverage report. Keeping Javadoc 
 mvn -Djavadoc.dir=target/generated-javadoc clean verify jacoco:report
 ```
 
+## Parser fuzzing
+
+Pull requests that change Java sources or the fuzzing setup run ClusterFuzzLite
+for two minutes. The Jazzer target in `.clusterfuzzlite/DotenvParserFuzzer.java`
+parses the same in-memory lines twice. Lenient mode must accept any input.
+When strict mode succeeds, both modes must return the same ordered entries.
+
+Add small synthetic inputs to `.clusterfuzzlite/seeds/`. Never include real
+credentials. For each parser bug found, add a regression test to the Maven suite.
+
 ## Release Process
 
 Maintainers should update the version in `pom.xml` and the README examples, add a

@@ -1,0 +1,31 @@
+name: ClusterFuzzLite parser tests
+
+on:
+  pull_request:
+    paths:
+      - 'src/main/java/**'
+      - '.clusterfuzzlite/**'
+      - '.github/workflows/cflite_pr.yml'
+
+permissions: read-all
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: fuzz-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Build parser fuzzer
+        uses: google/clusterfuzzlite/actions/build_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c
+        with:
+          language: jvm
+          github-token: ${{ github.token }}
+      - name: Fuzz strict and lenient parsing
+        uses: google/clusterfuzzlite/actions/run_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c
+        with:
+          language: jvm
+          github-token: ${{ github.token }}
+          fuzz-seconds: 120
+          mode: code-change
