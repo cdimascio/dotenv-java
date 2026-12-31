@@ -155,13 +155,14 @@ for (DotenvEntry e : dotenv.entries()) {
 
 ### *optional* `filename`
 
-* Use a filename other than `.env`. Recommended for use with Android (see [details](#android-usage)) 
+* Use `filename()` to change the default name (`.env`), as recommended for [Android](#android-usage). To load `config/myenv`, pass `config` to `directory()` and only `myenv` to `filename()`.
 
 	**example**
 	
 	```java
 	Dotenv
 	  .configure()
+	  .directory("config")
 	  .filename("myenv")
 	  .load();
 	```
