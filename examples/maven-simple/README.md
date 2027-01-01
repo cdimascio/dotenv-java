@@ -1,6 +1,6 @@
 # dotenv-java with Maven
 
-This example uses dotenv-java 3.3.0 from Maven Central.
+This example uses dotenv-java 3.3.1 from Maven Central.
 With Maven 3.9.x and JDK 11 or later, run the following from a fresh checkout.
 
 ```sh
