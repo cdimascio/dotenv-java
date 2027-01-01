@@ -1,3 +1,9 @@
+## 3.3.1
+
+* Treat a null or empty filename as a missing file at `load()` time. This prevents `filename(null)` from reading a file named `null` and `filename("")` from reading the directory itself. By default, loading throws `DotenvException`. With `ignoreIfMissing()`, loading continues with host environment variables only. To load a file named `null`, use `filename("null")` ([#118](https://github.com/cdimascio/dotenv-java/pull/118)).
+* Clarify how to load custom files. For example, use `directory("/etc/app").filename("myenv")` for `/etc/app/myenv` ([#117](https://github.com/cdimascio/dotenv-java/pull/117), [#118](https://github.com/cdimascio/dotenv-java/pull/118)).
+* Update the Maven example and verify that release builds produced with JDK 25 run on Java 11 ([#102](https://github.com/cdimascio/dotenv-java/pull/102), [#101](https://github.com/cdimascio/dotenv-java/pull/101)).
+
 ## 3.3.0
 
 ### Upgrading
