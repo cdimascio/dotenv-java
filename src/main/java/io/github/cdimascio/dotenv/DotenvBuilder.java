@@ -29,6 +29,7 @@ public class DotenvBuilder {
     }
     /**
      * Sets the name of the .env file. The default is .env.
+     * A null or empty name is treated as a missing file at {@link #load()} time.
      * @param name the filename
      * @return this {@link DotenvBuilder}
      */
