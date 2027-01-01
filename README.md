@@ -155,7 +155,9 @@ for (DotenvEntry e : dotenv.entries()) {
 
 ### *optional* `filename`
 
-* Use `filename()` to change the default name (`.env`), as recommended for [Android](#android-usage). To load `config/myenv`, pass `config` to `directory()` and only `myenv` to `filename()`.
+* Use `filename()` to change the default name (`.env`), as recommended for [Android](#android-usage). To load `config/myenv`, pass `config` to `directory()` and only `myenv` to `filename()`. For an absolute path such as `/etc/app/myenv`, use `.directory("/etc/app").filename("myenv")`.
+
+* Passing `null` or `""` to `filename()` causes `load()` to throw a `DotenvException` unless you use `ignoreIfMissing()`. To use the default `.env`, omit `filename()`.
 
 	**example**
 	

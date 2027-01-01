@@ -3,7 +3,11 @@ package tests;
 import io.github.cdimascio.dotenv.Dotenv;
 import io.github.cdimascio.dotenv.DotenvException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -59,6 +63,32 @@ class BasicTests {
 
         envVars.forEach((key, expected) -> assertEquals(expected, dotenv.get(key)));
         assertHostEnvVar(dotenv);
+    }
+
+    @Test
+    void missingFilenameIsCheckedAtLoadTime(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("null"), "DOTENV_FILENAME_TEST=literal");
+        Files.writeString(dir.resolve(".env"), "DOTENV_FILENAME_TEST=default");
+
+        for (String name : new String[]{null, ""}) {
+            final var builder = Dotenv.configure().directory(dir.toString()).filename(name);
+            final var error = assertThrows(DotenvException.class, builder::load);
+            assertEquals("Filename must not be null or empty", error.getMessage());
+
+            final var dotenv = builder.ignoreIfMissing().load();
+            assertTrue(dotenv.entries(Dotenv.Filter.DECLARED_IN_ENV_FILE).isEmpty());
+        }
+
+        final var dotenv = Dotenv.configure().directory(dir.toString()).filename("null").load();
+        final var entries = dotenv.entries(Dotenv.Filter.DECLARED_IN_ENV_FILE);
+        assertEquals(1, entries.size());
+        assertEquals("literal", entries.iterator().next().getValue());
+    }
+
+    @Test
+    void filenameCanBeReplacedWithRelativeClasspathResource() {
+        final var dotenv = Dotenv.configure().filename(null).filename("envdir/.env").load();
+        assertEquals("Simple Subdirectory", dotenv.get("MY_TEST_EV1"));
     }
 
     @Test

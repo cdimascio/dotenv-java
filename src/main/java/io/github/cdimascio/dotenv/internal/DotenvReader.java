@@ -35,6 +35,10 @@ public class DotenvReader {
      * @throws IOException if an I/O error occurs
      */
     public List<String> read() throws DotenvException, IOException {
+        if (filename == null || filename.isEmpty()) {
+            throw new DotenvException("Filename must not be null or empty");
+        }
+
         String dir = directory
             .replaceAll("\\\\", "/")
             .replaceFirst("\\.env$", "")
